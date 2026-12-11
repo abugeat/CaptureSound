@@ -1,0 +1,3 @@
+yt-dlp[default]>=2026.12.6
+mutagen>=1.47
+requests>=2.32

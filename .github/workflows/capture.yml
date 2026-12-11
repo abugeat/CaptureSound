@@ -1,0 +1,61 @@
+name: Capture sound
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # every 15 minutes (GitHub may delay scheduled runs)
+  workflow_dispatch: {}
+
+concurrency:
+  group: capturesound
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      ALLOWED_CHAT_IDS: ${{ secrets.ALLOWED_CHAT_IDS }}
+      YT_COOKIES: ${{ secrets.YT_COOKIES }}
+    steps:
+      # Cheap check first, so idle runs finish in a few seconds.
+      - name: Check for new Telegram messages
+        id: check
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+            echo "::error::Add the TELEGRAM_BOT_TOKEN repository secret (see README)."
+            exit 1
+          fi
+          count=$(curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?timeout=0" | jq '.result | length')
+          echo "pending=$count" >> "$GITHUB_OUTPUT"
+          echo "$count pending update(s)"
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.pending != '0'
+
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.pending != '0'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # yt-dlp needs a JavaScript runtime to solve YouTube's player challenges.
+      - uses: denoland/setup-deno@v2
+        if: steps.check.outputs.pending != '0'
+        with:
+          deno-version: v2.x
+
+      - name: Install ffmpeg
+        if: steps.check.outputs.pending != '0'
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+
+      - name: Install Python packages
+        if: steps.check.outputs.pending != '0'
+        run: pip install -r requirements.txt
+
+      - name: Process messages
+        if: steps.check.outputs.pending != '0'
+        run: python -m capturesound.main
