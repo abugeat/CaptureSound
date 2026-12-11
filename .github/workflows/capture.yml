@@ -29,14 +29,26 @@ jobs:
             echo "::error::Add the TELEGRAM_BOT_TOKEN repository secret (see README)."
             exit 1
           fi
-          count=$(curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?timeout=0" | jq '.result | length')
+          api="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
+          me=$(curl -sS "$api/getMe")
+          if [ "$(jq -r .ok <<<"$me")" != "true" ]; then
+            echo "::error::Telegram rejected the token: $(jq -r .description <<<"$me")"
+            exit 1
+          fi
+          echo "Bot: @$(jq -r .result.username <<<"$me")"
+          resp=$(curl -sS "$api/getUpdates?timeout=0")
+          if [ "$(jq -r .ok <<<"$resp")" != "true" ]; then
+            echo "::error::Telegram getUpdates failed: $(jq -r .description <<<"$resp")"
+            exit 1
+          fi
+          count=$(jq '.result | length' <<<"$resp")
           echo "pending=$count" >> "$GITHUB_OUTPUT"
           echo "$count pending update(s)"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.check.outputs.pending != '0'
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.check.outputs.pending != '0'
         with:
           python-version: "3.12"

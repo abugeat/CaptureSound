@@ -14,13 +14,13 @@ class Telegram:
         self.token = token
         self.session = requests.Session()
 
-    def _call(self, method: str, files=None, timeout: int = 60, **params):
+    def _call(self, method: str, files=None, http_timeout: int = 60, **params):
         resp = self.session.post(
             API.format(token=self.token, method=method),
             data=params if files else None,
             json=None if files else params,
             files=files,
-            timeout=timeout,
+            timeout=http_timeout,
         )
         payload = resp.json()
         if not payload.get("ok"):
@@ -54,7 +54,7 @@ class Telegram:
         if cover and cover.exists():
             files["thumbnail"] = (cover.name, cover.open("rb"), "image/jpeg")
         try:
-            self._call("sendAudio", files=files, timeout=300, chat_id=str(chat_id),
+            self._call("sendAudio", files=files, http_timeout=300, chat_id=str(chat_id),
                        title=title, performer=performer)
         finally:
             for _, fh, _ in files.values():
